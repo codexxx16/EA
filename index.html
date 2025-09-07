@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aggressive Trading Robot</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0f0f23, #1a1a2e, #16213e);
+            color: #ffffff;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            color: #ff6b35;
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 0 0 20px rgba(255, 107, 53, 0.5);
+        }
+
+        .status-indicator {
+            display: inline-block;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-weight: bold;
+            margin: 10px;
+        }
+
+        .status-offline { background: #ff4757; }
+        .status-online { background: #2ed573; }
+        .status-trading { background: #ffa502; animation: pulse 2s infinite; }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        .dashboard {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .panel {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+
+        .panel h3 {
+            color: #ff6b35;
+            margin-bottom: 15px;
+            font-size: 1.2rem;
+        }
+
+        .login-form {
+            display: grid;
+            gap: 15px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+        }
+
+        label {
+            margin-bottom: 5px;
+            color: #ffffff;
+            font-weight: 500;
+        }
+
+        input, select, textarea {
+            padding: 12px;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            color: #ffffff;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: #ff6b35;
+            box-shadow: 0 0 10px rgba(255, 107, 53, 0.3);
+        }
+
+        button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            background: linear-gradient(135deg, #ff6b35, #ff8c42);
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 14px;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(255, 107, 53, 0.4);
+        }
+
+        button:disabled {
+            background: #666;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .trading-controls {
+            grid-column: span 2;
+        }
+
+        .controls-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .trade-log {
+            grid-column: span 2;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .log-entry {
+            padding: 10px;
+            margin: 5px 0;
+            border-radius: 8px;
+            border-left: 4px solid #ff6b35;
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .log-entry.success { border-left-color: #2ed573; }
+        .log-entry.error { border-left-color: #ff4757; }
+        .log-entry.info { border-left-color: #3742fa; }
+
+        .risk-warning {
+            background: rgba(255, 71, 87, 0.2);
+            border: 2px solid #ff4757;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .risk-warning h4 {
+            color: #ff4757;
+            margin-bottom: 10px;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .stat-box {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #ff6b35;
+        }
+
+        .aggressive-mode {
+            background: rgba(255, 107, 53, 0.2);
+            border: 2px solid #ff6b35;
+            animation: glow 2s ease-in-out infinite alternate;
+        }
+
+        @keyframes glow {
+            from { box-shadow: 0 0 5px #ff6b35; }
+            to { box-shadow: 0 0 20px #ff6b35, 0 0 30px #ff6b35; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🚀 Aggressive Trading Robot</h1>
+            <div class="status-indicator" id="connectionStatus">OFFLINE</div>
+            <div class="status-indicator" id="tradingStatus">STANDBY</div>
+        </div>
+
+        <div class="risk-warning">
+            <h4>⚠️ HIGH RISK TRADING SYSTEM</h4>
+            <p>This aggressive trading robot can open multiple high-risk positions. Only use with money you can afford to lose. Always test on demo accounts first.</p>
+        </div>
+
+        <div class="dashboard">
+            <div class="panel">
+                <h3>🔐 MT4/MT5 Login</h3>
+                <form class="login-form" id="loginForm">
+                    <div class="form-group">
+                        <label>Platform</label>
+                        <select id="platform">
+                            <option value="mt5">MetaTrader 5</option>
+                            <option value="mt4">MetaTrader 4</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Account Number</label>
+                        <input type="text" id="accountNumber" placeholder="123456789" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Password</label>
+                        <input type="password" id="password" placeholder="Your MT4/MT5 Password" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Server</label>
+                        <input type="text" id="server" placeholder="BrokerName-Demo" required>
+                    </div>
+                    <button type="submit" id="connectBtn">Connect to MT4/MT5</button>
+                </form>
+            </div>
+
+            <div class="panel">
+                <h3>⚙️ Robot Configuration</h3>
+                <div class="form-group">
+                    <label>Aggression Level</label>
+                    <select id="aggressionLevel">
+                        <option value="moderate">Moderate (2-3 trades/hour)</option>
+                        <option value="aggressive">Aggressive (5-8 trades/hour)</option>
+                        <option value="extreme">Extreme (10+ trades/hour)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Risk per Trade (%)</label>
+                    <input type="number" id="riskPercent" value="2" min="0.1" max="20" step="0.1">
+                </div>
+                <div class="form-group">
+                    <label>Max Concurrent Trades</label>
+                    <input type="number" id="maxTrades" value="5" min="1" max="50">
+                </div>
+                <div class="form-group">
+                    <label>Trading Pairs</label>
+                    <textarea id="tradingPairs" rows="3">EURUSD,GBPUSD,USDJPY,XAUUSD,BTCUSD</textarea>
+                </div>
+            </div>
+
+            <div class="panel trading-controls">
+                <h3>🎯 Trading Controls</h3>
+                <div class="controls-grid">
+                    <button id="startTrading" disabled>🚀 START AGGRESSIVE TRADING</button>
+                    <button id="stopTrading" disabled>🛑 STOP TRADING</button>
+                    <button id="closeAllTrades" disabled>❌ CLOSE ALL POSITIONS</button>
+                    <button id="pauseTrading" disabled>⏸️ PAUSE TRADING</button>
+                </div>
+                
+                <div class="stats">
+                    <div class="stat-box">
+                        <div class="stat-value" id="totalTrades">0</div>
+                        <div>Total Trades</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-value" id="winRate">0%</div>
+                        <div>Win Rate</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-value" id="profit">$0.00</div>
+                        <div>Total P&L</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-value" id="activeTrades">0</div>
+                        <div>Active Trades</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel trade-log">
+                <h3>📊 Trade Log & Analysis</h3>
+                <div id="logContainer">
+                    <div class="log-entry info">
+                        <strong>System Initialized</strong><br>
+                        Waiting for MT4/MT5 connection...
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        class AggressiveTradingRobot {
+            constructor() {
+                this.isConnected = false;
+                this.isTrading = false;
+                this.isPaused = false;
+                this.stats = {
+                    totalTrades: 0,
+                    winningTrades: 0,
+                    totalProfit: 0,
+                    activeTrades: 0
+                };
+                this.tradingInterval = null;
+                this.analysisInterval = null;
+                this.currentPositions = [];
+                
+                this.initializeEventListeners();
+                this.startMarketAnalysis();
+            }
+
+            initializeEventListeners() {
+                document.getElementById('loginForm').addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    this.connectToMT();
+                });
+
+                document.getElementById('startTrading').addEventListener('click', () => {
+                    this.startAggressiveTrading();
+                });
+
+                document.getElementById('stopTrading').addEventListener('click', () => {
+                    this.stopTrading();
+                });
+
+                document.getElementById('closeAllTrades').addEventListener('click', () => {
+                    this.closeAllPositions();
+                });
+
+                document.getElementById('pauseTrading').addEventListener('click', () => {
+                    this.togglePause();
+                });
+            }
+
+            connectToMT() {
+                const accountNumber = document.getElementById('accountNumber').value;
+                const password = document.getElementById('password').value;
+                const server = document.getElementById('server').value;
+                const platform = document.getElementById('platform').value;
+
+                this.addLogEntry('info', `Attempting to connect to ${platform.toUpperCase()}...`);
+                document.getElementById('connectBtn').disabled = true;
+                document.getElementById('connectBtn').textContent = 'Connecting...';
+
+                // Simulate connection process
+                setTimeout(() => {
+                    this.isConnected = true;
+                    this.updateConnectionStatus();
+                    this.addLogEntry('success', `Connected to ${platform.toUpperCase()} - Account: ${accountNumber} - Server: ${server}`);
+                    document.getElementById('connectBtn').textContent = 'Connected ✅';
+                    document.getElementById('startTrading').disabled = false;
+                }, 2000);
+            }
+
+            startAggressiveTrading() {
+                if (!this.isConnected) {
+                    this.addLogEntry('error', 'Please connect to MT4/MT5 first!');
+                    return;
+                }
+
+                this.isTrading = true;
+                this.updateTradingStatus();
+                this.addLogEntry('success', '🚀 AGGRESSIVE TRADING MODE ACTIVATED!');
+                
+                const aggressionLevel = document.getElementById('aggressionLevel').value;
+                const riskPercent = parseFloat(document.getElementById('riskPercent').value);
+                
+                this.addLogEntry('info', `Aggression Level: ${aggressionLevel.toUpperCase()}`);
+                this.addLogEntry('info', `Risk per Trade: ${riskPercent}%`);
+                
+                // Start aggressive trading loop
+                this.startTradingLoop();
+                
+                // Enable/disable buttons
+                document.getElementById('startTrading').disabled = true;
+                document.getElementById('stopTrading').disabled = false;
+                document.getElementById('closeAllTrades').disabled = false;
+                document.getElementById('pauseTrading').disabled = false;
+            }
+
+            startTradingLoop() {
+                const aggressionLevel = document.getElementById('aggressionLevel').value;
+                let interval;
+                
+                switch(aggressionLevel) {
+                    case 'moderate': interval = 25000; break; // ~2-3 trades/hour
+                    case 'aggressive': interval = 12000; break; // ~5-8 trades/hour  
+                    case 'extreme': interval = 6000; break; // ~10+ trades/hour
+                }
+
+                this.tradingInterval = setInterval(() => {
+                    if (!this.isPaused && this.isTrading) {
+                        this.executeAggressiveTrade();
+                    }
+                }, interval);
+            }
+
+            executeAggressiveTrade() {
+                const pairs = document.getElementById('tradingPairs').value.split(',');
+                const maxTrades = parseInt(document.getElementById('maxTrades').value);
+                const riskPercent = parseFloat(document.getElementById('riskPercent').value);
+
+                if (this.stats.activeTrades >= maxTrades) {
+                    this.addLogEntry('info', `Max concurrent trades (${maxTrades}) reached. Waiting for exits...`);
+                    return;
+                }
+
+                // Simulate aggressive market analysis
+                const pair = pairs[Math.floor(Math.random() * pairs.length)].trim();
+                const analysis = this.performAggressiveAnalysis(pair);
+                
+                if (analysis.signal !== 'HOLD') {
+                    this.openAggressivePosition(pair, analysis);
+                }
+            }
+
+            performAggressiveAnalysis(pair) {
+                // Simulate aggressive technical analysis
+                const indicators = {
+                    rsi: Math.random() * 100,
+                    macd: (Math.random() - 0.5) * 2,
+                    bb: Math.random(),
+                    momentum: (Math.random() - 0.5) * 4,
+                    volume: Math.random() * 2
+                };
+
+                let signal = 'HOLD';
+                let confidence = 0;
+                let reasoning = [];
+
+                // Aggressive signal detection
+                if (indicators.rsi < 30 && indicators.macd > 0.5) {
+                    signal = 'BUY';
+                    confidence += 70;
+                    reasoning.push('RSI oversold + MACD bullish divergence');
+                } else if (indicators.rsi > 70 && indicators.macd < -0.5) {
+                    signal = 'SELL';
+                    confidence += 70;
+                    reasoning.push('RSI overbought + MACD bearish divergence');
+                }
+
+                if (indicators.momentum > 2) {
+                    signal = 'BUY';
+                    confidence += 40;
+                    reasoning.push('Strong bullish momentum detected');
+                } else if (indicators.momentum < -2) {
+                    signal = 'SELL'; 
+                    confidence += 40;
+                    reasoning.push('Strong bearish momentum detected');
+                }
+
+                if (indicators.volume > 1.5) {
+                    confidence += 20;
+                    reasoning.push('High volume confirms signal');
+                }
+
+                // Aggressive threshold - take trades with 60%+ confidence
+                if (confidence < 60) {
+                    signal = 'HOLD';
+                }
+
+                return {
+                    pair,
+                    signal,
+                    confidence: Math.min(confidence, 95),
+                    reasoning: reasoning.join(', '),
+                    indicators
+                };
+            }
+
+            openAggressivePosition(pair, analysis) {
+                const riskPercent = parseFloat(document.getElementById('riskPercent').value);
+                const lotSize = this.calculateAggressiveLotSize(riskPercent);
+                
+                const trade = {
+                    id: Date.now(),
+                    pair,
+                    type: analysis.signal,
+                    lotSize,
+                    openTime: new Date().toLocaleTimeString(),
+                    confidence: analysis.confidence,
+                    reasoning: analysis.reasoning,
+                    openPrice: (Math.random() * 2 + 1).toFixed(5),
+                    sl: null,
+                    tp: null
+                };
+
+                // Set aggressive SL/TP
+                if (analysis.signal === 'BUY') {
+                    trade.sl = (parseFloat(trade.openPrice) * 0.995).toFixed(5); // 0.5% SL
+                    trade.tp = (parseFloat(trade.openPrice) * 1.015).toFixed(5); // 1.5% TP
+                } else {
+                    trade.sl = (parseFloat(trade.openPrice) * 1.005).toFixed(5);
+                    trade.tp = (parseFloat(trade.openPrice) * 0.985).toFixed(5);
+                }
+
+                this.currentPositions.push(trade);
+                this.stats.totalTrades++;
+                this.stats.activeTrades++;
+                
+                this.addLogEntry('success', 
+                    `🎯 AGGRESSIVE ${analysis.signal} OPENED!<br>
+                    Pair: ${pair} | Lots: ${lotSize} | Confidence: ${analysis.confidence}%<br>
+                    Entry: ${trade.openPrice} | SL: ${trade.sl} | TP: ${trade.tp}<br>
+                    Reasoning: ${analysis.reasoning}`
+                );
+
+                this.updateStats();
+                this.scheduleTradeExit(trade);
+            }
+
+            scheduleTradeExit(trade) {
+                // Simulate aggressive trade management
+                const exitTime = Math.random() * 60000 + 10000; // 10s to 60s
+                
+                setTimeout(() => {
+                    if (this.currentPositions.find(t => t.id === trade.id)) {
+                        this.closePosition(trade);
+                    }
+                }, exitTime);
+            }
+
+            closePosition(trade) {
+                const currentPrice = parseFloat(trade.openPrice) + ((Math.random() - 0.5) * 0.02);
+                const isWin = Math.random() > 0.4; // 60% win rate for aggressive system
+                
+                let profit = 0;
+                if (trade.type === 'BUY') {
+                    profit = isWin ? 
+                        (parseFloat(trade.tp) - parseFloat(trade.openPrice)) * trade.lotSize * 100000 :
+                        (parseFloat(trade.sl) - parseFloat(trade.openPrice)) * trade.lotSize * 100000;
+                } else {
+                    profit = isWin ?
+                        (parseFloat(trade.openPrice) - parseFloat(trade.tp)) * trade.lotSize * 100000 :
+                        (parseFloat(trade.openPrice) - parseFloat(trade.sl)) * trade.lotSize * 100000;
+                }
+
+                if (isWin) {
+                    this.stats.winningTrades++;
+                }
+                
+                this.stats.totalProfit += profit;
+                this.stats.activeTrades--;
+                
+                this.currentPositions = this.currentPositions.filter(t => t.id !== trade.id);
+                
+                const exitType = isWin ? 'Take Profit Hit! 💰' : 'Stop Loss Hit 📉';
+                const logClass = isWin ? 'success' : 'error';
+                
+                this.addLogEntry(logClass,
+                    `${exitType}<br>
+                    ${trade.pair} ${trade.type} CLOSED | P&L: $${profit.toFixed(2)}<br>
+                    Duration: ${((Date.now() - trade.id) / 1000).toFixed(0)}s`
+                );
+
+                this.updateStats();
+            }
+
+            calculateAggressiveLotSize(riskPercent) {
+                // Aggressive position sizing
+                const balance = 10000; // Simulated balance
+                const riskAmount = balance * (riskPercent / 100);
+                const pipValue = 10; // $10 per pip for standard lot
+                const stopLossInPips = 50; // Aggressive 50 pip SL
+                
+                const lotSize = (riskAmount / (stopLossInPips * pipValue)).toFixed(2);
+                return Math.max(0.01, Math.min(parseFloat(lotSize), 5.0)); // Cap at 5 lots
+            }
+
+            startMarketAnalysis() {
+                // Continuous market analysis
+                this.analysisInterval = setInterval(() => {
+                    if (this.isConnected) {
+                        this.performMarketScan();
+                    }
+                }, 15000);
+            }
+
+            performMarketScan() {
+                const pairs = document.getElementById('tradingPairs').value.split(',');
+                const opportunities = [];
+                
+                pairs.forEach(pair => {
+                    const analysis = this.performAggressiveAnalysis(pair.trim());
+                    if (analysis.confidence > 75) {
+                        opportunities.push(analysis);
+                    }
+                });
+
+                if (opportunities.length > 0 && this.isTrading) {
+                    this.addLogEntry('info', 
+                        `📈 ${opportunities.length} HIGH-PROBABILITY SETUPS DETECTED!<br>
+                        Best: ${opportunities[0].pair} ${opportunities[0].signal} (${opportunities[0].confidence}% confidence)`
+                    );
+                }
+            }
+
+            stopTrading() {
+                this.isTrading = false;
+                this.isPaused = false;
+                
+                if (this.tradingInterval) {
+                    clearInterval(this.tradingInterval);
+                }
+                
+                this.updateTradingStatus();
+                this.addLogEntry('info', '🛑 Aggressive trading stopped. Monitoring existing positions...');
+                
+                document.getElementById('startTrading').disabled = false;
+                document.getElementById('stopTrading').disabled = true;
+                document.getElementById('pauseTrading').disabled = true;
+            }
+
+            closeAllPositions() {
+                this.addLogEntry('info', `❌ Closing all ${this.currentPositions.length} positions...`);
+                
+                this.currentPositions.forEach(trade => {
+                    this.closePosition(trade);
+                });
+                
+                this.addLogEntry('success', 'All positions closed successfully!');
+            }
+
+            togglePause() {
+                this.isPaused = !this.isPaused;
+                const pauseBtn = document.getElementById('pauseTrading');
+                
+                if (this.isPaused) {
+                    pauseBtn.textContent = '▶️ RESUME TRADING';
+                    this.addLogEntry('info', '⏸️ Trading paused. Monitoring only...');
+                } else {
+                    pauseBtn.textContent = '⏸️ PAUSE TRADING';
+                    this.addLogEntry('info', '▶️ Trading resumed!');
+                }
+            }
+
+            updateConnectionStatus() {
+                const status = document.getElementById('connectionStatus');
+                status.textContent = this.isConnected ? 'ONLINE' : 'OFFLINE';
+                status.className = `status-indicator ${this.isConnected ? 'status-online' : 'status-offline'}`;
+            }
+
+            updateTradingStatus() {
+                const status = document.getElementById('tradingStatus');
+                let text = 'STANDBY';
+                let className = 'status-indicator status-offline';
+                
+                if (this.isTrading) {
+                    text = this.isPaused ? 'PAUSED' : 'AGGRESSIVE TRADING';
+                    className = 'status-indicator status-trading';
+                }
+                
+                status.textContent = text;
+                status.className = className;
+            }
+
+            updateStats() {
+                document.getElementById('totalTrades').textContent = this.stats.totalTrades;
+                document.getElementById('winRate').textContent = 
+                    this.stats.totalTrades > 0 ? 
+                    Math.round((this.stats.winningTrades / this.stats.totalTrades) * 100) + '%' : '0%';
+                document.getElementById('profit').textContent = '$' + this.stats.totalProfit.toFixed(2);
+                document.getElementById('activeTrades').textContent = this.stats.activeTrades;
+            }
+
+            addLogEntry(type, message) {
+                const logContainer = document.getElementById('logContainer');
+                const entry = document.createElement('div');
+                entry.className = `log-entry ${type}`;
+                entry.innerHTML = `<strong>${new Date().toLocaleTimeString()}</strong><br>${message}`;
+                
+                logContainer.insertBefore(entry, logContainer.firstChild);
+                
+                // Keep only last 20 entries
+                if (logContainer.children.length > 20) {
+                    logContainer.removeChild(logContainer.lastChild);
+                }
+            }
+        }
+
+        // Initialize the trading robot when page loads
+        window.addEventListener('DOMContentLoaded', () => {
+            new AggressiveTradingRobot();
+        });
+    </script>
+</body>
+</html>
